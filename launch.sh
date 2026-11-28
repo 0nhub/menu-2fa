@@ -1,14 +1,26 @@
 #!/bin/bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-APP="$ROOT/DerivedData/Build/Products/Debug/2FA.app"
-if [[ ! -d "$APP" ]]; then
-  APP="$(ls -dt "$HOME"/Library/Developer/Xcode/DerivedData/Menu_2FA-*/Build/Products/Debug/2FA.app 2>/dev/null | head -1 || true)"
-fi
-if [[ -z "${APP:-}" || ! -d "$APP" ]]; then
+APP=""
+newest=0
+while IFS= read -r candidate; do
+  [[ -d "$candidate" ]] || continue
+  binary="$candidate/Contents/MacOS/2FA"
+  [[ -f "$binary" ]] || continue
+  modified=$(stat -f "%m" "$binary")
+  if (( modified > newest )); then
+    newest=$modified
+    APP=$candidate
+  fi
+done < <(
+  printf '%s\n' "$ROOT/DerivedData/Build/Products/Debug/2FA.app"
+  ls -d "$HOME"/Library/Developer/Xcode/DerivedData/Menu_2FA-*/Build/Products/Debug/2FA.app 2>/dev/null || true
+)
+if [[ -z "$APP" ]]; then
   echo "Debug app not found. Build once in Xcode (or xcodebuild) first." >&2
   exit 1
 fi
+echo "Opening $APP" >&2
 killall "2FA" 2>/dev/null || true
 killall "Menu 2FA" 2>/dev/null || true
 killall "Menu 2FA Widget" 2>/dev/null || true

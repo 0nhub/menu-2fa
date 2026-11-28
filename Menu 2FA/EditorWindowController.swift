@@ -10,13 +10,30 @@ import SwiftUI
 final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegate {
     static let shared = EditorWindowController()
 
-    private static let contentSize = NSSize(width: 480, height: 560)
+    private static let contentSize = NSSize(width: 480, height: 640)
     private static let toolbarIdentifier = NSToolbar.Identifier("Menu2FASettings")
+    static let willShowNotification = Notification.Name("Menu2FASettingsWillShow")
 
     private var window: NSWindow?
 
     func orderOut() {
         window?.orderOut(nil)
+        AppLock.endImmediateSession()
+    }
+
+    func windowForSessionCheck() -> NSWindow? {
+        window
+    }
+
+    @discardableResult
+    func closeIfOpen() -> Bool {
+        guard let window, window.isVisible else { return false }
+        if let sheet = window.attachedSheet {
+            window.endSheet(sheet)
+            return true
+        }
+        window.performClose(nil)
+        return true
     }
 
     func windowForPurchase() -> NSWindow {
@@ -30,12 +47,11 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
             refreshToolbar(isPro: ProStore.shared.isPro)
             select(.upgrade)
         }
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        bringToFront(window)
         return window
     }
 
-    func show(skipAuthentication: Bool = false, pane: SettingsPane = .twofa) {
+    func show(skipAuthentication: Bool = false, pane: SettingsPane = .general) {
         if skipAuthentication {
             showUnlocked(pane: pane)
             return
@@ -48,7 +64,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
         }
     }
 
-    private func showUnlocked(pane: SettingsPane = .twofa) {
+    private func showUnlocked(pane: SettingsPane = .general) {
         if window == nil {
             window = makeWindow()
         }
@@ -58,13 +74,24 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
         applyFixedChrome(window)
         refreshToolbar(isPro: ProStore.shared.isPro)
         select(resolvedPane(pane))
-        window.orderFrontRegardless()
-        DispatchQueue.main.async { [weak window] in
-            guard let window else { return }
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
+        bringToFront(window)
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let self, let window else { return }
+            self.bringToFront(window)
             window.makeFirstResponder(window.contentView)
         }
+    }
+
+    func lowerBehindCodesPanel() {
+        window?.level = .normal
+    }
+
+    private func bringToFront(_ window: NSWindow) {
+        // Close the codes panel first so a normal window can sit in front of it.
+        NotificationCenter.default.post(name: Self.willShowNotification, object: nil)
+        window.level = .normal
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     private func makeWindow() -> NSWindow {
@@ -76,7 +103,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
         hosting.sizingOptions = []
 
         let window = NSWindow(contentViewController: hosting)
-        window.title = SettingsPane.twofa.title
+        window.title = SettingsPane.general.title
         window.titleVisibility = .visible
         window.styleMask = [.titled, .closable]
         window.setContentSize(Self.contentSize)
@@ -93,7 +120,9 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
     private func applyFixedChrome(_ window: NSWindow) {
         window.styleMask = [.titled, .closable]
         window.setContentSize(Self.contentSize)
-        window.collectionBehavior = [.moveToActiveSpace]
+        window.level = .normal
+        window.hidesOnDeactivate = false
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.standardWindowButton(.zoomButton)?.isHidden = true
         window.standardWindowButton(.miniaturizeButton)?.isHidden = true
     }
@@ -104,14 +133,14 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
         toolbar.displayMode = .iconAndLabel
         toolbar.allowsUserCustomization = false
         toolbar.autosavesConfiguration = false
-        toolbar.selectedItemIdentifier = SettingsPane.twofa.toolbarIdentifier
+        toolbar.selectedItemIdentifier = SettingsPane.general.toolbarIdentifier
         return toolbar
     }
 
     func refreshToolbar(isPro: Bool) {
         guard let window else { return }
         if isPro, SettingsNavigation.shared.pane == .upgrade {
-            SettingsNavigation.shared.pane = .twofa
+            SettingsNavigation.shared.pane = .general
         }
         window.toolbar = makeToolbar()
         window.title = SettingsNavigation.shared.pane.title
@@ -120,7 +149,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
 
     private func resolvedPane(_ pane: SettingsPane) -> SettingsPane {
         if pane == .upgrade, ProStore.shared.isPro {
-            return .twofa
+            return .general
         }
         return pane
     }
@@ -134,6 +163,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate, NSToolbarDelegat
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         sender.orderOut(nil)
+        AppLock.endImmediateSession()
         return false
     }
 

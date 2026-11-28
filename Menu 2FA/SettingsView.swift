@@ -6,30 +6,30 @@
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case twofa
     case general
+    case transfer
     case upgrade
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .twofa: return String(localized: "2FA")
         case .general: return String(localized: "General")
+        case .transfer: return String(localized: "Data")
         case .upgrade: return String(localized: "Upgrade")
         }
     }
 
     var symbol: String {
         switch self {
-        case .twofa: return "lock.fill"
         case .general: return "gearshape"
+        case .transfer: return "internaldrive"
         case .upgrade: return "star"
         }
     }
 
     static func visible(isPro: Bool) -> [SettingsPane] {
-        isPro ? [.twofa, .general] : [.twofa, .general, .upgrade]
+        isPro ? [.general, .transfer] : [.general, .transfer, .upgrade]
     }
 
     var toolbarIdentifier: NSToolbarItem.Identifier {
@@ -44,7 +44,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 @Observable
 final class SettingsNavigation {
     static let shared = SettingsNavigation()
-    var pane: SettingsPane = .twofa
+    var pane: SettingsPane = .general
 }
 
 struct SettingsView: View {
@@ -60,10 +60,10 @@ private struct SettingsShell: View {
     var body: some View {
         Group {
             switch navigation.pane {
-            case .twofa:
-                EditorView()
             case .general:
                 GeneralPane()
+            case .transfer:
+                TransferPane()
             case .upgrade:
                 UpgradeSettingsPane()
             }

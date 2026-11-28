@@ -517,13 +517,13 @@
 				CODE_SIGN_ENTITLEMENTS = "Menu 2FA/Menu_2FA.Debug.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AUP84ZCD2B;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
-				ENABLE_USER_SELECTED_FILES = readonly;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Menu 2FA/SupportingInfo.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = 2FA;
@@ -536,7 +536,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = "ga.sgroi.menu-2fa";
 				PRODUCT_NAME = 2FA;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -556,12 +556,12 @@
 				CODE_SIGN_ENTITLEMENTS = "Menu 2FA/Menu_2FA.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AUP84ZCD2B;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
-				ENABLE_USER_SELECTED_FILES = readonly;
+				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Menu 2FA/SupportingInfo.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = 2FA;
@@ -574,7 +574,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = "ga.sgroi.menu-2fa";
 				PRODUCT_NAME = 2FA;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -593,7 +593,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Menu 2FA Widget/Menu_2FA_Widget.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AUP84ZCD2B;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -607,7 +607,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = "ga.sgroi.menu-2fa.widget";
 				PRODUCT_NAME = "Menu 2FA Widget";
 				SKIP_INSTALL = YES;
@@ -626,7 +626,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Menu 2FA Widget/Menu_2FA_Widget.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AUP84ZCD2B;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -640,7 +640,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = "ga.sgroi.menu-2fa.widget";
 				PRODUCT_NAME = "Menu 2FA Widget";
 				SKIP_INSTALL = YES;
@@ -659,7 +659,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Menu 2FA Intents/Menu_2FA_Intents.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AUP84ZCD2B;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -674,7 +674,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = (
 					"-framework",
 					Intents,
@@ -695,7 +695,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Menu 2FA Intents/Menu_2FA_Intents.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 17;
 				DEVELOPMENT_TEAM = AUP84ZCD2B;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -710,7 +710,7 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.8;
 				OTHER_LDFLAGS = (
 					"-framework",
 					Intents,

@@ -72,18 +72,61 @@ final class LaunchItemStore {
         persist()
     }
 
-    func remove(_ item: LaunchItem) {
-        items.removeAll { $0.id == item.id }
+    @discardableResult
+    func importAccounts(_ imported: [LaunchItem]) -> AccountCSVTransfer.ImportResult {
+        var result = AccountCSVTransfer.ImportResult()
+        guard !imported.isEmpty else { return result }
+
+        for incoming in imported {
+            if let index = items.firstIndex(where: { Self.isSameAccount($0, incoming) }) {
+                items[index] = Self.merged(items[index], with: incoming)
+                result.updated += 1
+            } else {
+                items.append(incoming)
+                result.added += 1
+            }
+        }
         persist()
+        return result
     }
 
-    func move(id: LaunchItem.ID, onto targetID: LaunchItem.ID) {
-        guard id != targetID,
-              let from = items.firstIndex(where: { $0.id == id }),
-              let to = items.firstIndex(where: { $0.id == targetID })
-        else { return }
-        let item = items.remove(at: from)
-        items.insert(item, at: to)
+    private static func isSameAccount(_ existing: LaunchItem, _ incoming: LaunchItem) -> Bool {
+        let existingSecret = TOTP.fields(from: existing.secret).secret
+        let incomingSecret = TOTP.fields(from: incoming.secret).secret
+        if !existingSecret.isEmpty, existingSecret == incomingSecret {
+            return true
+        }
+        return existing.name.caseInsensitiveCompare(incoming.name) == .orderedSame
+            && (existing.url ?? "").caseInsensitiveCompare(incoming.url ?? "") == .orderedSame
+            && (existing.username ?? "").caseInsensitiveCompare(incoming.username ?? "") == .orderedSame
+    }
+
+    private static func merged(_ existing: LaunchItem, with incoming: LaunchItem) -> LaunchItem {
+        var item = existing
+        if !incoming.name.isEmpty { item.name = incoming.name }
+        let incomingSecret = TOTP.fields(from: incoming.secret).secret
+        if TOTP.isValidSecret(incomingSecret) {
+            item.secret = incomingSecret
+        }
+        if let url = incoming.url, !url.isEmpty { item.url = url }
+        if let username = incoming.username, !username.isEmpty { item.username = username }
+        if let password = incoming.password, !password.isEmpty { item.password = password }
+        if let notes = incoming.notes, !notes.isEmpty { item.notes = notes }
+        return item
+    }
+
+    @discardableResult
+    func remove(_ item: LaunchItem) -> Bool {
+        guard confirmRemoval(of: item) else { return false }
+        items.removeAll { $0.id == item.id }
+        persist()
+        return true
+    }
+
+    /// Wipes every account locally (and on iCloud when sync is on). Caller must gate with auth.
+    func removeAllAccounts() {
+        guard !items.isEmpty else { return }
+        items = []
         persist()
     }
 
@@ -191,7 +234,17 @@ final class LaunchItemStore {
         pushToCloud()
     }
 
+    private func sortByName() {
+        items.sort { lhs, rhs in
+            let order = lhs.name.localizedStandardCompare(rhs.name)
+            if order != .orderedSame { return order == .orderedAscending }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+    }
+
     private func persistLocal() {
+        sortByName()
+        ListIconCache.removeAll()
         do {
             let data = try JSONEncoder().encode(items)
             AppGroup.writeAccounts(data)
@@ -213,6 +266,23 @@ final class LaunchItemStore {
         } catch {
             NSLog("Menu 2FA: failed to save items: \(error.localizedDescription)")
         }
+    }
+
+    private func confirmRemoval(of item: LaunchItem) -> Bool {
+        dispatchPrecondition(condition: .onQueue(.main))
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(format: String(localized: "Delete “%@”?"), item.name)
+        alert.informativeText = String(localized: "This account will be removed. This can’t be undone.")
+        alert.addButton(withTitle: String(localized: "Delete"))
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+        cancel.keyEquivalent = "\u{1b}"
+        alert.buttons.first?.hasDestructiveAction = true
+        let hostLevel = NSApp.keyWindow?.level ?? .normal
+        if hostLevel > .modalPanel {
+            alert.window.level = NSWindow.Level(rawValue: hostLevel.rawValue + 1)
+        }
+        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private static func presentCodeError(name: String) {

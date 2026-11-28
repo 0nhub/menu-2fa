@@ -11,6 +11,8 @@ enum AppGroup {
     static let legacyIdentifier = "group.ga.sgroi.menu-2fa"
     static let authItemsKey = "authItems"
     static let requireAuthenticationKey = "requireAuthentication"
+    static let authenticationGraceKey = "authenticationGraceInterval"
+    static let authenticationGrantedAtKey = "authenticationGrantedAt"
     static let proUnlockedKey = "proUnlocked"
     static let widgetCopiedAccountIDKey = "widgetCopiedAccountID"
     static let widgetCopiedAtKey = "widgetCopiedAt"
@@ -71,6 +73,13 @@ enum AppGroup {
             return defaults.bool(forKey: key)
         }
         return UserDefaults.standard.bool(forKey: key)
+    }
+
+    static func double(forKey key: String) -> Double {
+        if let defaults, defaults.object(forKey: key) != nil {
+            return defaults.double(forKey: key)
+        }
+        return UserDefaults.standard.double(forKey: key)
     }
 
     static func set(_ value: Any?, forKey key: String) {

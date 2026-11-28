@@ -16,20 +16,39 @@ enum TOTP {
 
     static func fields(from raw: String) -> (secret: String, title: String?) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.lowercased().hasPrefix("otpauth://"),
-           let components = URLComponents(string: trimmed) {
-            let items = components.queryItems ?? []
-            let secret = items.first(where: { $0.name.lowercased() == "secret" })?.value ?? ""
-            let issuer = items.first(where: { $0.name.lowercased() == "issuer" })?.value
-            let path = (components.path as NSString).pathComponents
-                .filter { $0 != "/" }
-                .joined(separator: "/")
-                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
-            let label = path.split(separator: ":").last.map(String.init)
-            let title = [issuer, label].compactMap { $0?.nilIfEmpty }.first
-            return (sanitize(secret), title)
+        if trimmed.lowercased().hasPrefix("otpauth://") {
+            // Apple Passwords often exports `otpauth://totp?secret=…` (no path slash).
+            if let components = URLComponents(string: trimmed) {
+                let items = components.queryItems ?? []
+                let secret = items.first(where: { $0.name.lowercased() == "secret" })?.value ?? ""
+                let issuer = items.first(where: { $0.name.lowercased() == "issuer" })?.value
+                let path = (components.path as NSString).pathComponents
+                    .filter { $0 != "/" }
+                    .joined(separator: "/")
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+                let label = path.split(separator: ":").last.map(String.init)
+                let title = [issuer, label].compactMap { $0?.nilIfEmpty }.first
+                if !secret.isEmpty || title != nil {
+                    return (sanitize(secret), title)
+                }
+            }
+            if let secret = queryValue(named: "secret", in: trimmed) {
+                let issuer = queryValue(named: "issuer", in: trimmed)
+                return (sanitize(secret), issuer?.nilIfEmpty)
+            }
         }
         return (sanitize(trimmed), nil)
+    }
+
+    private static func queryValue(named name: String, in raw: String) -> String? {
+        guard let question = raw.firstIndex(of: "?") else { return nil }
+        let query = raw[raw.index(after: question)...]
+        for pair in query.split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard parts.count == 2, parts[0].lowercased() == name.lowercased() else { continue }
+            return String(parts[1]).removingPercentEncoding ?? String(parts[1])
+        }
+        return nil
     }
 
     static func isValidSecret(_ raw: String) -> Bool {

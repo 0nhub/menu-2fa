@@ -16,6 +16,12 @@ struct LaunchItem: Identifiable, Codable, Equatable, Hashable {
     var url: String?
     /// Favicon loaded from `url`, used only when no image or emoji is set.
     var urlIconData: Data?
+    /// Shown only inside an opened account; click copies the value.
+    var username: String?
+    /// Shown only inside an opened account, and only as a mask until Edit.
+    var password: String?
+    /// Shown only inside an opened account. Search matches this text.
+    var notes: String?
 
     init(
         id: UUID = UUID(),
@@ -24,7 +30,10 @@ struct LaunchItem: Identifiable, Codable, Equatable, Hashable {
         iconData: Data? = nil,
         emoji: String? = nil,
         url: String? = nil,
-        urlIconData: Data? = nil
+        urlIconData: Data? = nil,
+        username: String? = nil,
+        password: String? = nil,
+        notes: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -33,6 +42,9 @@ struct LaunchItem: Identifiable, Codable, Equatable, Hashable {
         self.emoji = Self.normalizedEmoji(emoji)
         self.url = url?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         self.urlIconData = urlIconData
+        self.username = username?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        self.password = password?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+        self.notes = notes?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
     }
 
     var hasCustomImage: Bool {
@@ -45,6 +57,20 @@ struct LaunchItem: Identifiable, Codable, Equatable, Hashable {
 
     var displayEmoji: String? {
         Self.normalizedEmoji(emoji)
+    }
+
+    /// Lowercased blob for fast list filtering (name, username, notes — not URL).
+    var searchHaystack: String {
+        var parts: [String] = [name]
+        if let username, !username.isEmpty { parts.append(username) }
+        if let notes, !notes.isEmpty { parts.append(notes) }
+        return parts.joined(separator: "\n").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+    }
+
+    func matchesSearch(_ needle: String) -> Bool {
+        let folded = needle.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        guard !folded.isEmpty else { return true }
+        return searchHaystack.contains(folded)
     }
 
     /// Custom image → emoji → URL favicon → lock.
@@ -89,8 +115,16 @@ struct LaunchItem: Identifiable, Codable, Equatable, Hashable {
 
     static func keyPlaceholder(size: CGFloat) -> NSImage {
         let output = NSImage(size: NSSize(width: size, height: size))
-        output.lockFocus()
+        NSApp.effectiveAppearance.performAsCurrentDrawingAppearance {
+            output.lockFocus()
+            drawKeyPlaceholder(size: size)
+            output.unlockFocus()
+        }
+        output.isTemplate = false
+        return output
+    }
 
+    private static func drawKeyPlaceholder(size: CGFloat) {
         let inset = size * 0.08
         let rect = NSRect(x: inset, y: inset, width: size - inset * 2, height: size - inset * 2)
         let path = NSBezierPath(roundedRect: rect, xRadius: size * 0.2, yRadius: size * 0.2)
@@ -99,10 +133,9 @@ struct LaunchItem: Identifiable, Codable, Equatable, Hashable {
 
         let pointSize = max(9, size * 0.4)
         let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold)
-        if var symbol = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)?
+            .applying(NSImage.SymbolConfiguration(paletteColors: [NSColor.labelColor]))
+        if let symbol = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration) {
-            symbol = symbol.copy() as? NSImage ?? symbol
-            symbol.isTemplate = true
             let symbolSize = symbol.size
             let drawRect = NSRect(
                 x: (size - symbolSize.width) / 2,
@@ -114,15 +147,11 @@ struct LaunchItem: Identifiable, Codable, Equatable, Hashable {
                 in: drawRect,
                 from: .zero,
                 operation: .sourceOver,
-                fraction: 0.55,
+                fraction: 1,
                 respectFlipped: true,
                 hints: [.interpolation: NSImageInterpolation.high]
             )
         }
-
-        output.unlockFocus()
-        output.isTemplate = false
-        return output
     }
 
     static func emojiImage(_ emoji: String, size: CGFloat) -> NSImage {

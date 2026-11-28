@@ -12,12 +12,13 @@ Menu 2FA ist eine **Accessory-App** (kein Dock-Fenster beim Start). Sie lebt in 
 
 | Aktion | Ergebnis |
 | --- | --- |
-| Linksklick (Konten vorhanden) | Liste der Accounts → Klick kopiert den aktuellen 6-stelligen TOTP-Code |
-| Linksklick (keine Konten) / Rechtsklick | Kontextmenü: Settings, App Lock, Launch at Login, Support, More Apps, Quit |
+| Linksklick | Codes-Panel: runde Lupe, `+` und Menü. Die Lupe öffnet die Suche; `x` leert und schließt sie. `+` öffnet das Hinzufügen im selben Panel, das Einstellungsfenster bleibt zu. Liste zeigt Icon und Name (kein Code). Klick auf ein Konto öffnet es (Code nur mit Token, Passwort als Punkte, URL, Notizen, Stift-Icon oben rechts zum Bearbeiten). Rechtsklick auf eine Zeile: Bearbeiten, Benutzername, Code und Passwort kopieren, Löschen nach Dialog. Die Suche trifft Name, Benutzername und Notizen — nicht die URL. Bearbeiten bleibt im Panel. |
+| Rechtsklick / Control-Klick | Kontextmenü: Settings, App Lock, Launch at Login, Keep Open, Support, More Apps, Quit |
+| Keep Open an | Panel bleibt offen und sichtbar, andere Apps und Fenster bleiben bedienbar; Escape oder erneuter Klick auf das Schloss schließt es |
 | Menü offen | Schloss-Icon wird zum **Zeitradius** (30-Sekunden-TOTP) |
-| Settings | Liste der Accounts, Reihenfolge per Drag-and-Drop der Zeile, `+` hinzufügen, `…` bearbeiten/löschen |
+| Settings | General (Login, Sprache, App Lock mit Frist nach der Anmeldung, iCloud), Data (CSV Import/Export und alle Daten löschen) und Upgrade. Konten werden nur im Codes-Panel angelegt, bearbeitet und einzeln gelöscht. |
 
-Technisch: SwiftUI für Settings/Dialoge, AppKit für Status Item und Menüs. Secrets liegen standardmäßig lokal in `UserDefaults` (`authItems`). **2FA Pro** schaltet Desktop-Widgets frei. Optionaler iCloud-Sync (Konten inkl. Tokens über `NSUbiquitousKeyValueStore`) läuft nur, wenn Pro aktiv ist, der Schalter an ist und auf dem Mac schon ein iCloud-Konto existiert. Die App fordert keine iCloud-Anmeldung an. Der Kauf liegt im Einstellungsfenster.
+Technisch: SwiftUI für Settings/Dialoge, AppKit für Status Item und Menüs. Secrets liegen standardmäßig lokal in `UserDefaults` (`authItems`). **2FA Pro** schaltet Desktop-Widgets frei. Optionaler iCloud-Sync (Konten inkl. Tokens, Passwörtern und Notizen über `NSUbiquitousKeyValueStore`) läuft nur, wenn Pro aktiv ist, der Schalter an ist und auf dem Mac schon ein iCloud-Konto existiert. Die App fordert keine iCloud-Anmeldung an. Der Kauf liegt im Einstellungsfenster.
 
 Die UI-Struktur ist an **Menu Launcher** angelehnt (gleiche Settings-Listen-Idee). Menu Launcher ist ein **separates** Projekt und darf hier nicht überschrieben werden.
 
@@ -42,16 +43,19 @@ Menu 2FA/                          ← Git-Root / Arbeitsordner
     └── Menu 2FA/                      ← Source-Root (App-Dateien)
         ├── Menu_2FAApp.swift          ← @main, AppDelegate, Status Item startet hier
         ├── StatusItemController.swift ← Menüleiste, Menüs, Countdown, Copy-Feedback
+        ├── CodesPanel.swift             ← Codes-Panel: Suche, Liste, Plus, Menü-Icon
         ├── LaunchItem.swift           ← Account-Modell + Icon-Rendering
         ├── LaunchItemStore.swift      ← Persistenz + Clipboard
-        ├── SettingsView.swift         ← Settings-Tabs (2FA / General / Upgrade)
-        ├── GeneralSettings.swift      ← Allgemein: Login, Lock, iCloud
+        ├── SettingsView.swift         ← Settings-Tabs (General / Data / Upgrade)
+        ├── GeneralSettings.swift      ← Allgemein: Login, Sprache, Lock, iCloud
+        ├── AppLanguage.swift          ← Sprach-Override (Automatic / Locale)
+        ├── TransferSettings.swift     ← Data: CSV Import / Export / Delete All
+        ├── AccountCSVTransfer.swift   ← CSV-Format (Title/URL/Username/Password/Notes/OTPAuth)
         ├── ProStore.swift             ← StoreKit 2 — IAP „2FA Pro“
         ├── iCloudListSync.swift       ← iCloud KV + Sync-Flags
         ├── AuthItemCloudSchema.swift  ← iCloud-Payload für Konten
-        ├── EditorView.swift           ← Tab „2FA“ — Kontenliste
         ├── EditorWindowController.swift
-        ├── ItemEditorView.swift       ← Add/Edit-Sheet
+        ├── ItemEditorView.swift       ← Konto anlegen und bearbeiten im Codes-Panel
         ├── QRCodeImport.swift         ← QR aus Kamera, Bild und Bildschirmausschnitt
         ├── AppLock.swift              ← Touch ID / Passwort-Gate
         ├── LaunchAtLogin.swift
@@ -74,7 +78,7 @@ Datenfluss von außen nach innen:
 
 ```
 Menüleiste (StatusItemController)
-    │  Linksklick → Codes-Menü / Rechtsklick → Kontextmenü
+    │  Linksklick → Codes-Panel / Rechtsklick → Kontextmenü
     │  optional AppLock.authenticate
     ▼
 LaunchItemStore.shared  ←── App Group + UserDefaults["authItems"]
@@ -91,10 +95,10 @@ Widget (Menu 2FA Widget)
     ▼
 SharedAccountStore + TOTP  →  App schreibt die Zwischenablage
 
-Settings-Fenster (EditorWindowController → EditorView)
-    │  + / … → ItemEditorView (Sheet)
+Settings-Fenster (EditorWindowController → General / Data / Upgrade)
+    │  Login, App Lock, iCloud, Pro
     ▼
-LaunchItemStore.add / update / remove
+LaunchItemStore (Sync-Schalter) · ProStore
 ```
 
 ### Schicht: App-Start
@@ -109,16 +113,16 @@ LaunchItemStore.add / update / remove
 `StatusItemController` besitzt das `NSStatusItem`.
 
 - Idle-Icon: `lock.fill`
-- Codes-Menü: ein Eintrag pro `LaunchItem` (Name + Icon)
-- Nach erfolgreichem Copy: kurz `checkmark`
-- Während Codes-Menü: `CountdownRingView` (Kreis ab 12 Uhr, im Uhrzeigersinn)
-- App Lock an → vor Codes-Menü LocalAuthentication
+- Codes-Panel: runde Lupe, `+` und Menü im selben Kreis wie der Zurück-Pfeil. Die Lupe öffnet die Suche über die ganze Breite; das `x` im Feld leert sie und blendet sie wieder aus. Ein Eintrag pro `LaunchItem` (Icon, Name, Chevron — kein Code in der Liste). Liegt ein gültiger Token vor, wird das Icon beim Hover zum Countdown-Ring; Konten nur mit Benutzername oder Passwort behalten das Icon. Bei gesetzter URL erscheint der Öffnen-Pfeil nur bei Mauszeiger über der Zeile. Die Trennlinien direkt über und unter dieser Zeile sind dann ausgeblendet. Klick auf die Zeile oder den Pfeil öffnet das Konto im Panel (runder Zurück-Pfeil links, rundes Stift-Icon rechts; Code nur mit gültigem Token inkl. Countdown-Ring; Benutzername, Passwort als Punkte, URL, Notizen). Benutzername, Passwort und Notizen fehlen in der Liste. Ein Klick auf die Punkte kopiert das Passwort; der Klartext steht nur im Editor. Rechtsklick oder Control-Klick auf eine Zeile öffnet Benutzername kopieren, Code kopieren, Passwort kopieren, Seite öffnen, Bearbeiten und Löschen (erst nach Dialog). Die Suche filtert Name, Benutzername und Notiztext — nicht die URL. Die geöffnete Stelle bleibt beim Schließen erhalten und ist beim nächsten Öffnen wieder da. Nur der Pfeil oder Escape geht zurück. Das Stift-Icon wechselt im selben Panel in den Editor (Icon, URL, Titel, Token, Passwort, Notizen). **Löschen** im Editor und im Zeilenmenü fragt zuerst im Dialog nach. Das Copy-Icon kopiert den Code. `+` öffnet das Hinzufügen im selben Panel; das Einstellungsfenster bleibt zu. **Keep Open** hält das Panel offen, ohne andere Fenster zu blockieren. Escape bricht zuerst das Bearbeiten ab, dann die Detailansicht, und schließt danach das Panel
+- Nach erfolgreichem Copy: kurz `checkmark` in der Menüleiste und am Copy-Icon
+- Während Codes-Panel: `CountdownRingView` (Kreis ab 12 Uhr, im Uhrzeigersinn, normale Icon-Größe) und eine graue Kapsel mit vollständig runden Enden über das gesamte Status-Item-Fenster. Slot bleibt `squareLength`.
+- App Lock an → vor Codes-Panel LocalAuthentication
 
 ### Schicht: Daten
 
 | Typ / Key | Bedeutung |
 | --- | --- |
-| `LaunchItem` | Ein Account: `id`, `name`, `secret`, optional `iconData`, `emoji`, `url`, `urlIconData` |
+| `LaunchItem` | Ein Account: `id`, `name`, `secret`, optional `iconData`, `emoji`, `url`, `urlIconData`, `username`, `password`, `notes` |
 | `LaunchItemStore` | `@Observable` Singleton, lädt/speichert JSON unter `authItems` (App Group `AUP84ZCD2B.ga.sgroi.menu-2fa` + Standard-Defaults) |
 | `AppLock` / `requireAuthentication` | Ob Codes hinter System-Auth liegen (Flag ebenfalls im App Group, fürs Widget) |
 | Widget | Mehrere Desktop-Widgets; jedes wählt im Edit-Modus sein Konto (Logo + Name); Klick kopiert den Code |
@@ -130,14 +134,13 @@ Icon-Priorität eines Accounts: **eigenes Bild → Emoji → Favicon von URL →
 | Datei | Aufgabe |
 | --- | --- |
 | `EditorWindowController` | Fenster zeigen/aktivieren |
-| `EditorView` | Liste, leerer Zustand, Toolbar (`+`, Quit) |
-| `ItemEditorView` | Sheet: Icon/Emoji/URL, Titel, Token (ohne Placeholder), QR-Menü |
+| `ItemEditorView` | Editor im Codes-Panel: Icon/Emoji/URL, Titel, Token (ohne Placeholder), Benutzername, Passwort, Notizen, QR-Menü |
 | `QRCodeImport` | Lokale QR-Erkennung via Vision, Kamera und Bildschirmaufnahme |
 
-Token darf Base32 oder `otpauth://` sein (`TOTP.fields(from:)`). Das QR-Symbol neben
-dem Token-Feld importiert denselben Wert aus der Kamera, einer Bilddatei oder einem
-direkt mit dem Fadenkreuz markierten Bildschirmbereich. Beim Loslassen wird der QR-Code
-automatisch übernommen. QR-Inhalte werden lokal ausgewertet.
+Token darf Base32 oder `otpauth://` sein (`TOTP.fields(from:)`). Das QR-Symbol sitzt
+ohne Menüpfeil rechts im Token-Feld und importiert denselben Wert aus der Kamera, einer
+Bilddatei oder einem direkt mit dem Fadenkreuz markierten Bildschirmbereich. Beim
+Loslassen wird der QR-Code automatisch übernommen. QR-Inhalte werden lokal ausgewertet.
 
 ### Schicht: Crypto
 
@@ -157,7 +160,7 @@ Die Extension `ga.sgroi.menu-2fa.widget` läuft unabhängig von der App. Es gibt
 | Development Team | `AUP84ZCD2B` |
 | Deployment | macOS 15.0+ |
 | App Store Connect | App ID `6806774047` |
-| Entitlements | App Sandbox, Kamera, network client, user-selected files (read-only), App Group `AUP84ZCD2B.ga.sgroi.menu-2fa` |
+| Entitlements | App Sandbox, Kamera, network client, user-selected files (read-write), Downloads (read-write), App Group `AUP84ZCD2B.ga.sgroi.menu-2fa` |
 
 Versionierung: öffentliche Releases verwenden ausschließlich `1.1`, `1.2`, `1.3` usw.
 Keine Patch-Versionen wie `1.1.1`. Die interne Build-Nummer wird weiterhin bei jedem
